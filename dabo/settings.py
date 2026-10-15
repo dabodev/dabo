@@ -16,12 +16,6 @@ namespace at runtime, eg::
     <do stuff>
     dabo.eventLogging = False
 
-.. note::
-
-    settings_override.py is not the appropriate place to put
-    application-specific settings, although it may seem at first like an easy
-    place to do so.
-
 """
 
 import functools
