@@ -36,7 +36,7 @@ force-sort-within-sections = false
 
 [project]
 name = "dabo"
-version = "2026.1.43"
+version = "2026.1.44"
 description = "A framework for developing data-driven business applications"
 readme = { file = "README.md", content-type = "text/markdown" }
 authors = [
@@ -48,7 +48,6 @@ dependencies = [
     "cryptography>=46.0.6",
     "filetype>=1.2.0",
     "oracletrace>=1.0.25",
-    "pillow>=12.1.1",
     "psycopg2-binary>=2.9.12",
     "pymysql>=1.1.1",
     "reportlab>=4.2.5",
