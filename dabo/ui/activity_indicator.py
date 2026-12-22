@@ -13,10 +13,13 @@ dabo_module = settings.get_dabo_package()
 class dActivityIndicator(dPemMixin, wx.ActivityIndicator):
     """
     Creates a widget that is used to indicate that the app is doing something instead of frozen.
+
+    The animation will start when the control is created unless AutoStart=False is passed.
     """
 
     def __init__(self, parent, properties=None, attProperties=None, *args, **kwargs):
         self._baseClass = dActivityIndicator
+        self._autoStart = True
 
         preClass = wx.ActivityIndicator
         dPemMixin.__init__(
@@ -39,7 +42,7 @@ class dActivityIndicator(dPemMixin, wx.ActivityIndicator):
 
     def _afterInit(self):
         super()._afterInit()
-        self.start()
+        self.start() if self._autoStart else self.stop()
 
     def start(self):
         self.Start()
@@ -55,10 +58,29 @@ class dActivityIndicator(dPemMixin, wx.ActivityIndicator):
 
     # Property definitions
     @property
+    def AutoStart(self):
+        """
+        Determines if the animation starts running when the control is created.  (bool)
+
+        Setting this has no effect after initialization.
+        """
+        return self._autoStart
+
+    @AutoStart.setter
+    def AutoStart(self, val):
+        if self._constructed():
+            self._autoStart = val
+        else:
+            self._properties["AutoStart"] = val
+
+    @property
     def Running(self):
         """
-        This will be True when the control's display is running, and False when not. Setting it will
-        either start or stop the indicator's activity.  (bool)
+        This will be True when the control's display is running, and False when not.  (bool)
+
+        Setting it will either start or stop the indicator's activity while running. Note that if
+        both Running and AutoStart are both specified, AutoStart will take precedence, as the
+        _afterInit() runs after the initial property setting.
         """
         return self.IsRunning()
 
@@ -76,7 +98,7 @@ ui.dActivityIndicator = dActivityIndicator
 class _dActivityIndicator_test(dActivityIndicator):
     def afterInit(self):
         pnl = self.Parent
-        self.btn = ui.dButton(pnl, Caption="Stop", OnHit=self._toggle)
+        self.btn = ui.dButton(pnl, Caption="Stop" if self.Running else "Start", OnHit=self._toggle)
         pnl.Sizer.append(self.btn, border=20)
         self.Size = (50, 50)
         self.Position = (100, 150)
