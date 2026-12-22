@@ -2,10 +2,51 @@ name: Push email
 on:
   push:
 
+permissions:
+  contents: read
+
 jobs:
   notify:
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build message
+        id: msg
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            commits=$(git rev-list --reverse "$BEFORE..$GITHUB_SHA")
+          else
+            commits=$GITHUB_SHA
+          fi
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            echo "Branch: $GITHUB_REF"
+            echo "Home:   $repo_url"
+            for sha in $commits; do
+              echo
+              echo "Commit: $sha"
+              echo "    $repo_url/commit/$sha"
+              git show -s --date=format:'%Y-%m-%d (%a, %d %b %Y)' \
+                --format='Author: %an <%ae>%nDate:   %ad' "$sha"
+              echo
+              echo "Changed paths:"
+              git show --format= --name-status --no-renames \
+                --diff-merges=first-parent "$sha" | sed 's/^/    /; s/\t/ /'
+              echo
+              echo "Log Message:"
+              echo "-----------"
+              git show -s --format=%B "$sha"
+            done
+          } > body.txt
+          echo "subject=[$GITHUB_REPOSITORY] ${GITHUB_SHA:0:6}: $(git show -s --format=%s "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
       - name: Send mail
         uses: dawidd6/action-send-mail@v3
         with:
@@ -14,10 +55,7 @@ jobs:
           secure: false
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD }}
-          subject: "Push to ${{ github.repository }} (${{ github.ref_name }})"
-          to: dabo-dev@leafe.com
-          from: GitHub Push Alerts <github@leafe.com>
-          body: |
-            ${{ github.actor }} pushed to ${{ github.ref_name }} in ${{ github.repository }}.
-            Commit message: ${{ github.event.head_commit.message }}
-            Compare: ${{ github.event.compare }}
+          subject: ${{ steps.msg.outputs.subject }}
+          to: ed@leafe.com
+          from: GitHub Push Alerts <github@leafe.com>   # use your working address
+          body: file://body.txt
