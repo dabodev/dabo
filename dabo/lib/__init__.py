@@ -3,12 +3,14 @@ from subprocess import PIPE
 from subprocess import Popen
 
 
-def getRandomUUID():
-    return str(uuid.uuid4())
+def getRandomUUID(as_str: bool = True) -> str | uuid.UUID:
+    _id = uuid.uuid4()
+    return str(_id) if as_str else _id
 
 
-def getMachineUUID():
-    return str(uuid.uuid1())
+def getMachineUUID(as_str: bool = True) -> str | uuid.UUID:
+    _id = uuid.uuid1()
+    return str(_id) if as_str else _id
 
 
 def runproc(
