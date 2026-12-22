@@ -2707,9 +2707,13 @@ class dGrid(dControlMixin, wx.grid.Grid):
                 dc.SetPen(wx.Pen(fcolor, width=0))
                 dc.DrawRectangle(*headerRect)
 
-            # draw the col. border:
+            # draw the col. border, in a darker shade of the header background so that it is
+            # visible (the default grid line pen is nearly invisible against the header color):
             dc.SetBrush(wx.Brush(bcolor, wx.BRUSHSTYLE_TRANSPARENT))
-            dc.SetPen(self.GetDefaultGridLinePen())
+            if bcolor is None:
+                dc.SetPen(self.GetDefaultGridLinePen())
+            else:
+                dc.SetPen(wx.Pen(bcolor.ChangeLightness(75)))
             dc.DrawRectangle(*headerRect)
             dc.SetPen(holdPen)
             dc.SetBrush(holdBrush)
@@ -3942,7 +3946,6 @@ class dGrid(dControlMixin, wx.grid.Grid):
         if self._inUpdateSelection:
             return
 
-        oldRow = self._gridCellSelectedOldRow
         self._gridCellSelectedOldRow = None
         if newRowCol is None:
             newRowCol = (self.CurrentRow, self.CurrentColumn)
@@ -3975,32 +3978,41 @@ class dGrid(dControlMixin, wx.grid.Grid):
             and self.ActivateEditorOnSelect
         ):
             ui.callAfter(self.EnableCellEditControl)
-        if oldRow != newRow:
-            bizobj = self.getBizobj()
-            if bizobj and not self._dataSourceBeingSet:
-                # Don't run any of this code if this is the initial setting of the DataSource
-                if bizobj.RowCount > newRow and bizobj.RowNumber != newRow:
-                    if self._mediateRowNumberThroughForm and isinstance(self.Form, dForm):
-                        # run it through the form:
-                        if not self.Form.moveToRowNumber(newRow, bizobj):
-                            ui.callAfter(self.refresh)
-                    else:
-                        # run it through the bizobj directly:
-                        try:
-                            bizobj.RowNumber = newRow
-                            self.Form.update()
-                        except exceptions.BusinessRuleViolation as e:
-                            ui.stop(e)
-                            ui.callAfter(self.refresh)
+        # Keep the bizobj's record pointer in step with the grid. Compare against the bizobj,
+        # not the grid's prior row: depending on the wx version, the grid cursor may already
+        # be on the new row when the select-cell event arrives.
+        bizobj = self.getBizobj()
+        if bizobj and not self._dataSourceBeingSet:
+            # Don't run any of this code if this is the initial setting of the DataSource
+            if bizobj.RowCount > newRow and bizobj.RowNumber != newRow:
+                if self._mediateRowNumberThroughForm and isinstance(self.Form, dForm):
+                    # run it through the form:
+                    if not self.Form.moveToRowNumber(newRow, bizobj):
+                        ui.callAfter(self.refresh)
                 else:
-                    # We are probably trying to select row 0 when there are no records
-                    # in the bizobj.
-                    ##pkm: the following call causes an assertion on Mac, and appears to be
-                    ##       unneccesary.
-                    # self.SetGridCursor(0,0)
-                    pass
+                    # run it through the bizobj directly:
+                    try:
+                        bizobj.RowNumber = newRow
+                        self.Form.update()
+                    except exceptions.BusinessRuleViolation as e:
+                        ui.stop(e)
+                        ui.callAfter(self.refresh)
+            else:
+                # We are probably trying to select row 0 when there are no records
+                # in the bizobj.
+                ##pkm: the following call causes an assertion on Mac, and appears to be
+                ##       unneccesary.
+                # self.SetGridCursor(0,0)
+                pass
         self._dataSourceBeingSet = False
         ui.callAfterInterval(50, self._updateSelection)
+
+    def clearSelection(self):
+        """
+        Deselect all rows, columns, and cells. The current row (and the bizobj's record pointer)
+        is not changed. Afterwards, SelectedRows is empty until the user selects something.
+        """
+        self.ClearSelection()
 
     def _updateSelection(self):
         if self._inUpdateSelection or self.SelectionMode == "Cell":
@@ -4404,8 +4416,11 @@ class dGrid(dControlMixin, wx.grid.Grid):
         evt.Skip()
 
     def __onWxHeaderPaint(self, evt):
+        # dGrid draws the entire header itself (background, borders, captions, and sort
+        # indicator), so don't pass the event on: wx's own label painter would run afterwards and
+        # paint over it. Recent wx versions fill the labels of columns that contain selected cells
+        # with the highlight color, which hides the captions as soon as anything is selected.
         self._paintHeader()
-        evt.Skip()
 
     def _getColRowForPosition(self, pos):
         """Used in the mouse event handlers to stuff the col, row into EventData."""
@@ -5066,6 +5081,26 @@ class dGrid(dControlMixin, wx.grid.Grid):
     @SearchDelay.setter
     def SearchDelay(self, val):
         self._searchDelay = val
+
+    @property
+    def SelectedRows(self):
+        """
+        The numbers of the rows that are actually selected, in ascending order.  (list, read-only)
+
+        Unlike Selection, this does not fall back to the current row when nothing is selected, so
+        an empty list means that no row is selected. A row counts as selected if the whole row is
+        selected, or any of its cells is, or it is part of a selected column.
+        """
+        rowCount = self.RowCount
+        if self.GetSelectedCols():
+            return list(range(rowCount))
+        rows = set(self.GetSelectedRows())
+        for topLeft, bottomRight in zip(
+            self.GetSelectionBlockTopLeft(), self.GetSelectionBlockBottomRight()
+        ):
+            rows.update(range(topLeft[0], bottomRight[0] + 1))
+        rows.update(cell[0] for cell in self.GetSelectedCells())
+        return sorted(row for row in rows if 0 <= row < rowCount)
 
     @property
     def Selection(self):
