@@ -1,0 +1,23 @@
+name: Push email
+on:
+  push:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send mail
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: mail.leafe.com
+          server_port: 587
+          secure: false
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "Push to ${{ github.repository }} (${{ github.ref_name }})"
+          to: dabo-dev@leafe.com
+          from: GitHub Push Alerts <github@leafe.com>
+          body: |
+            ${{ github.actor }} pushed to ${{ github.ref_name }} in ${{ github.repository }}.
+            Commit message: ${{ github.event.head_commit.message }}
+            Compare: ${{ github.event.compare }}
