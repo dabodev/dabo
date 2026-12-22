@@ -56,6 +56,6 @@ jobs:
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD }}
           subject: ${{ steps.msg.outputs.subject }}
-          to: ed@leafe.com
+          to: dabo-dev@leafe.com
           from: GitHub Push Alerts <github@leafe.com>   # use your working address
           body: file://body.txt

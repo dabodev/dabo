@@ -301,7 +301,7 @@ wheels = [
 
 [[package]]
 name = "dabo"
-version = "2026.1.52"
+version = "2026.1.53"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
