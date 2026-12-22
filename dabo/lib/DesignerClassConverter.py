@@ -15,6 +15,7 @@ import time
 from datetime import datetime
 from io import IOBase
 
+from .. import exceptions
 from .. import settings
 from ..base_object import dObject
 from ..localization import _
@@ -105,10 +106,11 @@ class DesignerClassConverter(dObject):
         or the raw text itself. Determines the format of the stored text, and
         returns the corresponding dict.
         """
-        # Determine the type of the text. Try XML first, then JSON.
+        # Determine the type of the text. Try XML first, then JSON. Unparseable XML raises
+        # XmlException, which is not a ValueError.
         try:
             dct = self.importXmlSrc(src)
-        except ValueError:
+        except (ValueError, exceptions.XmlException):
             # Try JSON format
             dct = self.importJsonSource(src)
         self.addCodeFile(dct)
