@@ -4,13 +4,13 @@ import wx
 from .. import settings
 from .. import ui
 from ..localization import _
-from . import dPemMixin
+from . import dControlMixin
 from . import makeDynamicProperty
 
 dabo_module = settings.get_dabo_package()
 
 
-class dActivityIndicator(dPemMixin, wx.ActivityIndicator):
+class dActivityIndicator(dControlMixin, wx.ActivityIndicator):
     """
     Creates a widget that is used to indicate that the app is doing something instead of frozen.
 
@@ -22,7 +22,7 @@ class dActivityIndicator(dPemMixin, wx.ActivityIndicator):
         self._autoStart = True
 
         preClass = wx.ActivityIndicator
-        dPemMixin.__init__(
+        dControlMixin.__init__(
             self,
             preClass,
             parent,
