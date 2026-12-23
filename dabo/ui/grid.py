@@ -73,6 +73,7 @@ class dGridDataTable(wx.grid.GridTableBase):
         self.grid.setTableAttributes(self)
 
     def GetAttr(self, row, col, kind=0):
+        wxCol = col
         col = self._convertWxColNumToDaboColNum(col)
         if col is None:
             # Empty grid so far, no biggie:
@@ -106,6 +107,12 @@ class dGridDataTable(wx.grid.GridTableBase):
             # Calling SetRenderer/SetOverflow on the shared attr can trigger
             # synchronous repaints on macOS Cocoa → DrawCell recursion.
             attr = attr.Clone()
+
+            # Use the row's custom editor, if it has one. GetEditor() hands back a new
+            # reference to the cached editor, which the attr then owns.
+            edAttr = dcol._getCustomEditorAttr(row)
+            if edAttr is not None:
+                attr.SetEditor(edAttr.GetEditor(self.grid, row, wxCol))
 
             if not reentrant:
                 ## Override with a custom renderer for this row/col if applicable.
@@ -476,6 +483,8 @@ class dColumn(wx._core.Object, dPemMixin):
         # Custom editors/renderers
         self._customRenderers = {}
         self._customEditors = {}
+        # Cell attrs holding the editor instances for CustomEditors, by row
+        self._customEditorAttrs = {}
 
         # Declare Internal Header Attributes
         self._headerVerticalAlignment = "Center"
@@ -693,6 +702,30 @@ class dColumn(wx._core.Object, dPemMixin):
         #            if edClass is self.floatEditorClass:
         #                editor.SetPrecision(self.Precision)
         self._gridColAttr = attr
+
+    def _getCustomEditorAttr(self, row):
+        """
+        Return a cell attr holding the editor from CustomEditors for the passed row, or None if
+        the row has no custom editor.
+
+        The editor is created once and kept: wx asks for a cell's editor several times while the
+        cell is being edited, and needs the same editor each time.
+        """
+        edClass = self.CustomEditors.get(row)
+        if edClass is None:
+            return None
+        kwargs = {}
+        if edClass in (wx.grid.GridCellChoiceEditor,):
+            kwargs["choices"] = list(self.getListEditorChoicesForRow(row))
+        elif edClass in (wx.grid.GridCellFloatEditor,):
+            kwargs["precision"] = self.Precision
+        key = (edClass, repr(kwargs))
+        cached = self._customEditorAttrs.get(row)
+        if cached is None or cached[0] != key:
+            attr = wx.grid.GridCellAttr()
+            attr.SetEditor(edClass(**kwargs))
+            cached = self._customEditorAttrs[row] = (key, attr)
+        return cached[1]
 
     def getListEditorChoicesForRow(self, row):
         """Return the list of choices for the list editor for the given row."""
